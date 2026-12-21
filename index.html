@@ -69,7 +69,7 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 <section id="admin" hidden>
  <header><h2>Admin</h2><button id="exit">Exit</button></header>
  <div id="setup">
-  <input id="ini" placeholder="Their initials (optional)" maxlength="12" aria-label="Initials">
+  <input id="ini" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Initials">
   <input id="rc" placeholder="Reader’s secret code" aria-label="Reader’s secret code">
   <button id="sug">Suggest a code</button>
   <button id="save">Save</button>
@@ -80,7 +80,7 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
   <input id="f" placeholder="Signature" aria-label="Signature">
   <div class="row"><button id="post">Post letter</button><button id="new">Clear</button></div>
   <p id="cur"></p>
-  <input id="ini2" placeholder="Their initials (optional)" maxlength="12" aria-label="Initials">
+  <input id="ini2" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Initials">
   <div class="row"><button id="saveini">Save initials</button><button id="rmini">Remove initials</button></div>
   <ul id="items"></ul>
  </div>
@@ -155,13 +155,11 @@ function front(){
  const h=document.createElement("h1");h.textContent="For you";$("who").replaceChildren(h);$("form").hidden=false;
 }
 function reel(real){
- const a=["M.R.","J.D.","K.L.","S.T.","C.V.","E.P.","N.G.","R.B.","L.O."].filter(x=>x!==real);
- a.splice(3+Math.floor(Math.random()*5),0,real);
+ const a=real.split(",").map(x=>x.trim()).filter(Boolean);
  const r=document.createElement("div");r.className="reel";
  const io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("on",e.isIntersecting)),{root:r,rootMargin:"-38% 0px"});
  for(const x of a){const b=document.createElement("button");b.textContent=x;r.append(b);io.observe(b);
-  b.onclick=()=>{b.scrollIntoView({behavior:"smooth",block:"nearest"});if(x!==real){$("form").hidden=true;return wrong("Not that one. Keep scrolling.")}
-   $("msg").textContent="Found you. Now type your code.";$("form").hidden=false;$("form").className="in"}}
+  b.onclick=()=>{b.scrollIntoView({behavior:"smooth",block:"nearest"});$("msg").textContent="Found you. Now type your code.";$("form").hidden=false;$("form").className="in"}}
  $("who").replaceChildren(r);$("form").hidden=true;
 }
 $("sug").onclick=()=>{const w="moon rain rose tide star pearl cloud paper ember river lark fern dawn snow honey plum wave leaf song sky".split(" "),n=crypto.getRandomValues(new Uint32Array(4));$("rc").value=[0,1,2].map(k=>w[n[k]%w.length]).join("-")+"-"+(10+n[3]%90)};

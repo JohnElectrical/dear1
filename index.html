@@ -2,7 +2,6 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>A letter for you</title>
-<meta name="claude:search" content="A private letter box. A secret code opens a minimal black and white square to read letters on paper.">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=EB+Garamond&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#fff;--ink:#000;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -48,7 +47,7 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 .reel button:hover:enabled{background:none;color:var(--bg)}
 #dot{position:fixed;right:0;top:env(safe-area-inset-top,0px);z-index:5;width:64px;height:64px;opacity:0;cursor:default}
 #ask{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
-#ask input{max-width:18rem;text-align:center}
+#ask input{margin-bottom:12px;max-width:18rem;text-align:center}
 </style></head><body><main>
 <section id="gate" class="in">
  <div class="sq" id="box"><div id="who"><h1>For you</h1></div></div>
@@ -89,12 +88,31 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 </section>
 <button id="dot">Admin</button>
 <div id="ask" class="in" hidden>
+ <input id="em" type="email" placeholder="Admin email" aria-label="Admin email">
  <input id="pw" type="password" placeholder="Admin password" aria-label="Admin password">
  <div class="row"><button id="pwgo">Enter</button><button id="pwx">Exit</button></div>
  <p id="pwm" role="status"></p>
 </div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="module">
+// PASTE YOUR TWO SUPABASE VALUES HERE
+const SB_URL="YOUR_SUPABASE_URL",SB_KEY="YOUR_SUPABASE_ANON_KEY";
+let sb;
+const must=r=>{if(r.error)throw r.error;return r.data};
+function makeDb(){
+ const t=()=>sb.from("box");
+ const collection=name=>{
+  const get=async()=>({docs:must(await t().select("path,data").like("path",name+"/%")).map(r=>({id:r.path.slice(name.length+1),data:()=>r.data}))});
+  return{get,onSnapshot(cb,fail){let last,off=false,timer;const poll=async()=>{try{const s=await get(),now=JSON.stringify(s.docs.map(d=>[d.id,d.data()]).sort());if(!off&&now!==last){last=now;await cb(s)}}catch(e){if(!off)fail()}if(!off)timer=setTimeout(poll,4000)};poll();return()=>{off=true;clearTimeout(timer)}}};
+ };
+ const doc=path=>({
+  get:async()=>{const r=must(await t().select("data").eq("path",path).maybeSingle());return{exists:!!r,data:()=>r.data}},
+  set:async data=>{must(await t().upsert({path,data},{ignoreDuplicates:!owner}))},
+  delete:async()=>{must(await t().delete().eq("path",path))}
+ });
+ return{doc,collection};
+}
 const $=i=>document.getElementById(i),enc=new TextEncoder,dec=new TextDecoder;
 const b64=u=>{let s="";new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
 const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -104,10 +122,8 @@ async function seal(o,k){const iv=crypto.getRandomValues(new Uint8Array(12));ret
 const unseal=async(o,k)=>JSON.parse(dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(o.iv)},k,un(o.data))));
 async function start(){
  try{
-  db=await window.claude?.use("db");
-  const user=await window.claude?.use("user");owner=(await user?.isOwner())??false;
-  if(owner)uid=await user.id();
-  if(!db){$("msg").textContent="Please sign in to Claude, then open this link again.";return}
+  if(SB_URL.startsWith("YOUR_")){$("msg").textContent="Setup needed: add your Supabase URL and key in index.html.";return}
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});db=makeDb();
   const s=await db.doc("box/meta").get();meta=s.exists?s.data():null;
  }catch(e){$("msg").textContent="The page could not load. Please refresh.";return}
  $("dot").hidden=false;
@@ -117,7 +133,6 @@ const go=(id)=>{$("dot").hidden=id!=="gate";$("ask").hidden=true;for(const x of 
 const wrong=t=>{const q=$("box");q.classList.remove("shake");void q.offsetWidth;q.classList.add("shake");$("msg").textContent=t};
 async function enter(){
  const code=$("code").value.trim();$("code").value="";
- if(code==="johny"&&owner)return admin();
  if(!meta)return wrong("No letter yet.");
  try{key=await derive(code,un(meta.salt));await unseal(meta.check,key)}catch(e){key=null;return wrong("That code doesn’t fit. Try again.")}
  $("msg").textContent="";$("box").classList.remove("shake");$("box").classList.add("open");
@@ -200,7 +215,7 @@ function items(){
   li.append(n,m,e,d);return li}));
 }
 const clear=()=>{editing=null;$("t").value=$("b").value=$("f").value="";$("post").textContent="Post letter"};
-const close=()=>{stop?.();stop=null;stopOpen?.();opened={};key=null;list=[];i=0;clear();$("view").replaceChildren();$("items").replaceChildren();$("rc").value="";$("wm").textContent="";$("box").classList.remove("open","shake");$("cur").textContent="";front();go("gate")};
+const close=()=>{if(owner){owner=false;sb.auth.signOut()}stop?.();stop=null;stopOpen?.();opened={};key=null;list=[];i=0;clear();$("view").replaceChildren();$("items").replaceChildren();$("rc").value="";$("wm").textContent="";$("box").classList.remove("open","shake");$("cur").textContent="";front();go("gate")};
 $("rmini").onclick=()=>{$("ini2").value="";$("saveini").click()};
 $("go").onclick=enter;$("code").onkeydown=e=>{if(e.key==="Enter")enter()};
 $("lock").onclick=$("exit").onclick=close;$("new").onclick=clear;
@@ -213,9 +228,15 @@ $("post").onclick=async()=>{
  catch(x){$("wm").textContent="Could not save. Your text is still here, so try again."}
  $("post").disabled=false;
 };
-$("dot").onclick=()=>{$("ask").hidden=false;$("pw").value=$("pwm").textContent="";$("pw").focus()};
+$("dot").onclick=()=>{$("ask").hidden=false;$("pw").value=$("pwm").textContent="";$("em").focus()};
 $("pwx").onclick=()=>{$("ask").hidden=true};
-const check=()=>{if($("pw").value==="johny"&&owner){$("pw").value="";admin()}else $("pwm").textContent=$("pw").value==="johny"?"Admin works only on the owner’s account.":"Wrong password."};
+const check=async()=>{
+ if(!sb)return;
+ $("pwm").textContent="Checking…";
+ const{data,error}=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
+ if(error){$("pwm").textContent="Wrong email or password.";return}
+ owner=true;uid=data.user.id;$("pw").value=$("pwm").textContent="";admin();
+};
 $("pwgo").onclick=check;$("pw").onkeydown=e=>{if(e.key==="Enter")check()};
 let taps=0,timer;
 $("title").onclick=()=>{clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(++taps===3){taps=0;$("dot").click()}};

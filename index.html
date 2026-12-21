@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A letter for you</title>
+<meta name="claude:search" content="A private letter box. A secret code opens a minimal black and white square to read letters on paper.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=EB+Garamond&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#000;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--ink:#fff}}
+:root[data-theme=dark]{--bg:#000;--ink:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:1.1rem/1.7 "EB Garamond",Georgia,serif;display:grid;place-items:center;padding:32px 20px}
+main{width:100%;max-width:34rem;text-align:center}
+h1,h2{font:500 2rem/1.2 "Cormorant Garamond",Georgia,serif;margin:0}
+.in{animation:rise 1s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.sq{width:min(17rem,80vw);aspect-ratio:1;margin:0 auto 28px;border:1px solid var(--ink);display:grid;place-items:center;transition:transform 1.1s cubic-bezier(.7,0,.2,1),opacity 1.1s}
+.sq h1{font-size:3rem;font-style:italic}
+.open{transform:scale(1.7);opacity:0}
+.shake{animation:sh .45s}@keyframes sh{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+input,textarea,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:0;padding:.5em 1em}
+input,textarea{width:100%;display:block;margin:0 auto 12px}#gate input{max-width:17rem;text-align:center}
+button{cursor:pointer;transition:background .35s,color .35s}button:hover:enabled{background:var(--ink);color:var(--bg)}button:disabled{opacity:.3;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.paper{border:1px solid var(--ink);text-align:left;padding:2.5rem 1.8rem;min-height:24rem;animation:unfold 1.1s cubic-bezier(.2,.7,.2,1) both;overflow-wrap:anywhere}
+@keyframes unfold{from{opacity:0;clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+.paper p{margin:0;min-height:1.7em;white-space:pre-wrap;animation:rise 1s both}
+.paper h2{margin:1.5rem 0 1rem;animation:rise 1s both}
+.now *{animation:none!important}
+.row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:18px}
+#admin{text-align:left}
+header,li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--ink);padding-bottom:12px;margin-bottom:20px}
+ul{list-style:none;padding:0;margin:32px 0 0}li span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:center;justify-items:center}
+#gate{width:100%;min-height:100vh;display:grid;grid-template-rows:1fr auto}
+#gate .sq{width:100%;height:100%;min-height:45vh;aspect-ratio:auto;margin:0;border:0;background:var(--ink);color:var(--bg)}
+.sq h1{font-size:clamp(4rem,16vw,9rem);overflow-wrap:anywhere}
+.side{padding:40px 24px;align-self:center;text-align:left;width:100%;max-width:28rem;justify-self:center}
+.side h2{font-size:clamp(2.2rem,5vw,3.4rem)}
+#gate input{max-width:none;text-align:left}#form button{width:100%}
+.open{transform:scale(1.08)}
+#room,#admin{width:100%;max-width:38rem;padding:32px 20px}
+@media(min-width:760px){#gate{grid-template-columns:1fr 1fr;grid-template-rows:1fr}}
+#who{width:100%;min-width:0}
+.reel{height:45vh;overflow-y:auto;scroll-snap-type:y mandatory;scroll-behavior:smooth;padding:18vh 0;scrollbar-width:none;mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.reel button{display:block;width:100%;height:9vh;min-height:64px;scroll-snap-align:center;border:0;padding:0;background:none;color:var(--bg);font:italic 500 clamp(2.4rem,7vw,4rem)/1 "Cormorant Garamond",Georgia,serif;opacity:.25;transform:scale(.7);transition:opacity .5s,transform .5s}
+.reel button.on{opacity:1;transform:scale(1.15)}
+.reel button:hover:enabled{background:none;color:var(--bg)}
+#dot{position:fixed;right:0;top:env(safe-area-inset-top,0px);z-index:5;width:64px;height:64px;opacity:0;cursor:default}
+#ask{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
+#ask input{max-width:18rem;text-align:center}
+</style></head><body><main>
+<section id="gate" class="in">
+ <div class="sq" id="box"><div id="who"><h1>For you</h1></div></div>
+ <div class="side">
+ <h2 id="title" style="user-select:none;touch-action:manipulation">Enter your code</h2>
+ <p id="hint">A special letter is waiting.</p>
+ <div id="form" hidden>
+  <input id="code" type="password" placeholder="Secret code" aria-label="Secret code">
+  <button id="go">Open</button>
+ </div>
+ <p id="msg" role="status">Loading…</p>
+ </div>
+</section>
+<section id="room" hidden>
+ <div id="view"></div>
+ <div class="row"><button id="prev">Older</button><span id="count"></span><button id="next">Newer</button></div>
+ <div class="row"><button id="skip">Show all text</button><button id="lock">Close</button></div>
+</section>
+<section id="admin" hidden>
+ <header><h2>Admin</h2><button id="exit">Exit</button></header>
+ <div id="setup">
+  <input id="ini" placeholder="Their initials (optional)" maxlength="12" aria-label="Initials">
+  <input id="rc" placeholder="Reader’s secret code" aria-label="Reader’s secret code">
+  <button id="sug">Suggest a code</button>
+  <button id="save">Save</button>
+ </div>
+ <div id="write" hidden>
+  <input id="t" placeholder="Greeting, like Dear you," aria-label="Greeting">
+  <textarea id="b" rows="8" placeholder="Your message" aria-label="Message"></textarea>
+  <input id="f" placeholder="Signature" aria-label="Signature">
+  <div class="row"><button id="post">Post letter</button><button id="new">Clear</button></div>
+  <p id="cur"></p>
+  <input id="ini2" placeholder="Their initials (optional)" maxlength="12" aria-label="Initials">
+  <div class="row"><button id="saveini">Save initials</button><button id="rmini">Remove initials</button></div>
+  <ul id="items"></ul>
+ </div>
+ <p id="wm" role="status"></p>
+</section>
+<button id="dot">Admin</button>
+<div id="ask" class="in" hidden>
+ <input id="pw" type="password" placeholder="Admin password" aria-label="Admin password">
+ <div class="row"><button id="pwgo">Enter</button><button id="pwx">Exit</button></div>
+ <p id="pwm" role="status"></p>
+</div>
+</main>
+<script type="module">
+const $=i=>document.getElementById(i),enc=new TextEncoder,dec=new TextDecoder;
+const b64=u=>{let s="";new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let opened={},stopOpen,seen=new Set,db,owner=false,uid,meta,key,list=[],i=0,editing=null,stop,sure;
+async function derive(code,salt){const m=await crypto.subtle.importKey("raw",enc.encode(code),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},m,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function seal(o,k){const iv=crypto.getRandomValues(new Uint8Array(12));return{iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,enc.encode(JSON.stringify(o))))}}
+const unseal=async(o,k)=>JSON.parse(dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(o.iv)},k,un(o.data))));
+async function start(){
+ try{
+  db=await window.claude?.use("db");
+  const user=await window.claude?.use("user");owner=(await user?.isOwner())??false;
+  if(owner)uid=await user.id();
+  if(!db){$("msg").textContent="Please sign in to Claude, then open this link again.";return}
+  const s=await db.doc("box/meta").get();meta=s.exists?s.data():null;
+ }catch(e){$("msg").textContent="The page could not load. Please refresh.";return}
+ $("dot").hidden=false;
+ $("msg").textContent="";front();
+}
+const go=(id)=>{$("dot").hidden=id!=="gate";$("ask").hidden=true;for(const x of ["gate","room","admin"])$(x).hidden=x!==id;$(id).className="in"};
+const wrong=t=>{const q=$("box");q.classList.remove("shake");void q.offsetWidth;q.classList.add("shake");$("msg").textContent=t};
+async function enter(){
+ const code=$("code").value.trim();$("code").value="";
+ if(code==="johny"&&owner)return admin();
+ if(!meta)return wrong("No letter yet.");
+ try{key=await derive(code,un(meta.salt));await unseal(meta.check,key)}catch(e){key=null;return wrong("That code doesn’t fit. Try again.")}
+ $("msg").textContent="";$("box").classList.remove("shake");$("box").classList.add("open");
+ setTimeout(()=>{go("room");listen()},1100);
+}
+const mine=()=>db.doc("data/users/"+uid+"/key");
+async function admin(){
+ go("admin");$("msg").textContent="";$("wm").textContent="Loading…";
+ try{
+  const s=await mine().get();
+  if(s.exists&&meta){key=await derive(s.data().code,un(meta.salt));await unseal(meta.check,key);ready()}
+  else{$("setup").hidden=false;$("write").hidden=true;$("ini").value=meta?.initials??"";$("wm").textContent=meta?"Type the code you made before, once.":"Set this up once. Use 8 or more characters."}
+ }catch(e){$("wm").textContent="Could not load. Tap Exit and try again."}
+}
+function front(){
+ const n=meta?.initials;
+ $("title").textContent=n?"Find your initials":"Enter your code";
+ $("hint").textContent=n?"Scroll, then tap yours. A special letter is waiting.":"A special letter is waiting.";
+ if(n)return reel(n);
+ const h=document.createElement("h1");h.textContent="For you";$("who").replaceChildren(h);$("form").hidden=false;
+}
+function reel(real){
+ const a=["M.R.","J.D.","K.L.","S.T.","C.V.","E.P.","N.G.","R.B.","L.O."].filter(x=>x!==real);
+ a.splice(3+Math.floor(Math.random()*5),0,real);
+ const r=document.createElement("div");r.className="reel";
+ const io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("on",e.isIntersecting)),{root:r,rootMargin:"-38% 0px"});
+ for(const x of a){const b=document.createElement("button");b.textContent=x;r.append(b);io.observe(b);
+  b.onclick=()=>{b.scrollIntoView({behavior:"smooth",block:"nearest"});if(x!==real){$("form").hidden=true;return wrong("Not that one. Keep scrolling.")}
+   $("msg").textContent="Found you. Now type your code.";$("form").hidden=false;$("form").className="in"}}
+ $("who").replaceChildren(r);$("form").hidden=true;
+}
+$("sug").onclick=()=>{const w="moon rain rose tide star pearl cloud paper ember river lark fern dawn snow honey plum wave leaf song sky".split(" "),n=crypto.getRandomValues(new Uint32Array(4));$("rc").value=[0,1,2].map(k=>w[n[k]%w.length]).join("-")+"-"+(10+n[3]%90)};
+function ready(){$("ini2").value=meta.initials??"";mine().get().then(s=>$("cur").textContent="Reader’s code: "+s.data().code).catch(()=>{});$("setup").hidden=true;$("write").hidden=false;$("wm").textContent="";listen()}
+$("save").onclick=async()=>{
+ const ini=$("ini").value.trim(),code=$("rc").value.trim();
+ if(code.length<8){$("wm").textContent="Use a code of at least 8 characters.";return}
+ try{
+  let old=null;
+  if(meta){const k=await derive(code,un(meta.salt));try{await unseal(meta.check,k);old=k}catch(e){if((await db.collection("letters").get()).docs.length){$("wm").textContent="That is not the code you made before.";return}}}
+  if(old){key=old;meta={...meta,initials:ini}}
+  else{const salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(code,salt);meta={initials:ini,salt:b64(salt),check:await seal("ok",key)}}
+  await db.doc("box/meta").set(meta);await mine().set({code});front();$("rc").value="";ready();
+ }catch(e){$("wm").textContent="Could not save ("+(e?.code||e?.message||"unknown error")+"). Try again."}
+};
+$("saveini").onclick=async()=>{
+ try{const next={...meta,initials:$("ini2").value.trim()};await db.doc("box/meta").set(next);meta=next;front();$("wm").textContent=next.initials?"Initials saved.":"Initials removed."}
+ catch(e){$("wm").textContent="Could not save ("+(e?.code||e?.message||"unknown error")+"). Try again."}
+};
+function listen(){
+ stop?.();stopOpen?.();
+ if(owner&&!$("admin").hidden)stopOpen=db.collection("opens").onSnapshot(s=>{opened={};for(const d of s.docs)opened[d.id]=d.data().at;items()},()=>{$("wm").textContent="Could not check what was opened."});
+ stop=db.collection("letters").onSnapshot(async s=>{
+  const out=[];for(const d of s.docs){try{out.push({id:d.id,...await unseal(d.data(),key)})}catch(e){}}
+  out.sort((a,b)=>a.at-b.at);
+  const was=list[i]?.id,grew=out.length>list.length;list=out;
+  const at=list.findIndex(l=>l.id===was);i=grew||at<0?Math.max(0,list.length-1):at;
+  $("admin").hidden?show():items();
+ },()=>{$("msg").textContent=$("wm").textContent="Letters could not load. Please refresh."});
+}
+function show(){
+ const l=list[i],p=document.createElement("article");p.className="paper";let n=0;
+ const add=(tag,text,right)=>{const e=document.createElement(tag);e.textContent=text;e.style.animationDelay=(.6+n++*.4)+"s";if(right)e.style.textAlign="right";p.append(e)};
+ if(l){add("p",new Date(l.at).toLocaleDateString(undefined,{dateStyle:"long"}),true);add("h2",l.t);l.body.split("\n").forEach(x=>add("p",x));add("p",l.f,true)}
+ else add("p","No letters yet.");
+ $("view").replaceChildren(p);
+ if(l&&!owner&&!seen.has(l.id)){seen.add(l.id);const d=db.doc("opens/"+l.id);d.get().then(x=>x.exists||d.set({at:Date.now()})).catch(()=>seen.delete(l.id))}
+ $("count").textContent=list.length?(i+1)+" of "+list.length:"";
+ $("prev").disabled=i<=0;$("next").disabled=i>=list.length-1;
+}
+function items(){
+ $("items").replaceChildren(...[...list].reverse().map(l=>{
+  const li=document.createElement("li"),n=document.createElement("span"),e=document.createElement("button"),d=document.createElement("button");
+  n.textContent=l.t||l.body;
+  const m=document.createElement("small");m.textContent=opened[l.id]?"Opened "+new Date(opened[l.id]).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"Not opened";e.textContent="Edit";d.textContent="Delete";
+  e.onclick=()=>{editing=l;$("t").value=l.t;$("b").value=l.body;$("f").value=l.f;$("post").textContent="Save changes";$("t").focus()};
+  d.onclick=async()=>{
+   if(sure!==l.id){sure=l.id;d.textContent="Confirm";return}
+   try{await db.doc("letters/"+l.id).delete();if(editing?.id===l.id)clear();$("wm").textContent="Deleted."}catch(x){$("wm").textContent="Could not delete. Try again."}
+  };
+  li.append(n,m,e,d);return li}));
+}
+const clear=()=>{editing=null;$("t").value=$("b").value=$("f").value="";$("post").textContent="Post letter"};
+const close=()=>{stop?.();stop=null;stopOpen?.();opened={};key=null;list=[];i=0;clear();$("view").replaceChildren();$("items").replaceChildren();$("rc").value="";$("wm").textContent="";$("box").classList.remove("open","shake");$("cur").textContent="";front();go("gate")};
+$("rmini").onclick=()=>{$("ini2").value="";$("saveini").click()};
+$("go").onclick=enter;$("code").onkeydown=e=>{if(e.key==="Enter")enter()};
+$("lock").onclick=$("exit").onclick=close;$("new").onclick=clear;
+$("prev").onclick=()=>{i--;show()};$("next").onclick=()=>{i++;show()};
+$("skip").onclick=()=>$("view").firstChild?.classList.add("now");
+$("post").onclick=async()=>{
+ if(!$("b").value.trim()){$("wm").textContent="Write a message first.";return}
+ const e=editing;$("post").disabled=true;
+ try{await db.doc("letters/"+(e?e.id:"l"+Date.now())).set(await seal({t:$("t").value,body:$("b").value,f:$("f").value,at:e?e.at:Date.now()},key));clear();$("wm").textContent=e?"Saved.":"Posted."}
+ catch(x){$("wm").textContent="Could not save. Your text is still here, so try again."}
+ $("post").disabled=false;
+};
+$("dot").onclick=()=>{$("ask").hidden=false;$("pw").value=$("pwm").textContent="";$("pw").focus()};
+$("pwx").onclick=()=>{$("ask").hidden=true};
+const check=()=>{if($("pw").value==="johny"&&owner){$("pw").value="";admin()}else $("pwm").textContent=$("pw").value==="johny"?"Admin works only on the owner’s account.":"Wrong password."};
+$("pwgo").onclick=check;$("pw").onkeydown=e=>{if(e.key==="Enter")check()};
+let taps=0,timer;
+$("title").onclick=()=>{clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(++taps===3){taps=0;$("dot").click()}};
+start();
+</script></body></html>

@@ -69,7 +69,7 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 <section id="admin" hidden>
  <header><h2>Admin</h2><button id="exit">Exit</button></header>
  <div id="setup">
-  <input id="ini" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Initials">
+  <input id="ini" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Name">
   <input id="rc" placeholder="Reader’s secret code" aria-label="Reader’s secret code">
   <button id="sug">Suggest a code</button>
   <button id="save">Save</button>
@@ -80,8 +80,8 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
   <input id="f" placeholder="Signature" aria-label="Signature">
   <div class="row"><button id="post">Post letter</button><button id="new">Clear</button></div>
   <p id="cur"></p>
-  <input id="ini2" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Initials">
-  <div class="row"><button id="saveini">Save initials</button><button id="rmini">Remove initials</button></div>
+  <input id="ini2" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Name">
+  <div class="row"><button id="saveini">Save name</button><button id="rmini">Remove name</button></div>
   <ul id="items"></ul>
  </div>
  <p id="wm" role="status"></p>
@@ -149,7 +149,7 @@ async function admin(){
 }
 function front(){
  const n=meta?.initials;
- $("title").textContent=n?"Find your initials":"Enter your code";
+ $("title").textContent=n?"Find your name":"Enter your code";
  $("hint").textContent=n?"Scroll, then tap yours. A special letter is waiting.":"A special letter is waiting.";
  if(n)return reel(n);
  const h=document.createElement("h1");h.textContent="For you";$("who").replaceChildren(h);$("form").hidden=false;
@@ -176,7 +176,7 @@ $("save").onclick=async()=>{
  }catch(e){$("wm").textContent="Could not save ("+(e?.code||e?.message||"unknown error")+"). Try again."}
 };
 $("saveini").onclick=async()=>{
- try{const next={...meta,initials:$("ini2").value.trim()};await db.doc("box/meta").set(next);meta=next;front();$("wm").textContent=next.initials?"Initials saved.":"Initials removed."}
+ try{const next={...meta,initials:$("ini2").value.trim()};await db.doc("box/meta").set(next);meta=next;front();$("wm").textContent=next.initials?"Name saved.":"Name removed."}
  catch(e){$("wm").textContent="Could not save ("+(e?.code||e?.message||"unknown error")+"). Try again."}
 };
 function listen(){

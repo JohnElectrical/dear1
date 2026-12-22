@@ -48,6 +48,8 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 #dot{position:fixed;right:0;top:env(safe-area-inset-top,0px);z-index:5;width:64px;height:64px;opacity:0;cursor:default}
 #ask{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
 #ask input{margin-bottom:12px;max-width:18rem;text-align:center}
+li{flex-wrap:wrap}li b{flex:1 1 100%}li .code{font-family:ui-monospace,Menlo,monospace;user-select:all;flex:1 1 auto}
+.row input{margin:0;flex:1 1 12rem;min-width:0}
 </style></head><body><main>
 <section id="gate" class="in">
  <div class="sq" id="box"><div id="who"><h1>For you</h1></div></div>
@@ -63,28 +65,18 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 </section>
 <section id="room" hidden>
  <div id="view"></div>
- <div class="row"><button id="prev">Older</button><span id="count"></span><button id="next">Newer</button></div>
  <div class="row"><button id="skip">Show all text</button><button id="lock">Close</button></div>
 </section>
 <section id="admin" hidden>
  <header><h2>Admin</h2><button id="exit">Exit</button></header>
- <div id="setup">
-  <input id="ini" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Name">
-  <input id="rc" placeholder="Reader’s secret code" aria-label="Reader’s secret code">
-  <button id="sug">Suggest a code</button>
-  <button id="save">Save</button>
- </div>
- <div id="write" hidden>
-  <input id="t" placeholder="Greeting, like Dear you," aria-label="Greeting">
-  <textarea id="b" rows="8" placeholder="Your message" aria-label="Message"></textarea>
-  <input id="f" placeholder="Signature" aria-label="Signature">
-  <div class="row"><button id="post">Post letter</button><button id="new">Clear</button></div>
-  <p id="cur"></p>
-  <input id="ini2" placeholder="Names, separated by commas (optional)" maxlength="120" aria-label="Name">
-  <div class="row"><button id="saveini">Save name</button><button id="rmini">Remove name</button></div>
-  <ul id="items"></ul>
- </div>
+ <input id="nm" placeholder="Who is this letter for? (their name)" maxlength="60" aria-label="Their name">
+ <div class="row"><input id="rc" placeholder="Secret code for this letter" aria-label="Secret code for this letter"><button id="sug">Suggest</button></div>
+ <input id="t" placeholder="Greeting, like Dear you," aria-label="Greeting" style="margin-top:12px">
+ <textarea id="b" rows="8" placeholder="Your message" aria-label="Message"></textarea>
+ <input id="f" placeholder="Signature" aria-label="Signature">
+ <div class="row"><button id="post">Post letter</button><button id="new">Clear</button></div>
  <p id="wm" role="status"></p>
+ <ul id="items"></ul>
 </section>
 <button id="dot">Admin</button>
 <div id="ask" class="in" hidden>
@@ -96,7 +88,6 @@ body{padding:0;place-items:stretch}main{max-width:none;display:grid;align-items:
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="module">
-// PASTE YOUR TWO SUPABASE VALUES HERE
 const SB_URL="https://oeibtbbyiitqphlpaznn.supabase.co",SB_KEY="sb_publishable_pqAxfl7VTxpRE1LLksE4_w_AYZnlvLj";
 let sb;
 const must=r=>{if(r.error)throw r.error;return r.data};
@@ -116,114 +107,96 @@ function makeDb(){
 const $=i=>document.getElementById(i),enc=new TextEncoder,dec=new TextDecoder;
 const b64=u=>{let s="";new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
 const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-let opened={},stopOpen,seen=new Set,db,owner=false,uid,meta,key,list=[],i=0,editing=null,stop,sure;
+let db,owner=false,pub=[],sel=null,list=[],i=0,codes=[],opened={},stopA,stopO,editing=null,sure,seen=new Set;
 async function derive(code,salt){const m=await crypto.subtle.importKey("raw",enc.encode(code),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},m,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 async function seal(o,k){const iv=crypto.getRandomValues(new Uint8Array(12));return{iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,enc.encode(JSON.stringify(o))))}}
 const unseal=async(o,k)=>JSON.parse(dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(o.iv)},k,un(o.data))));
+const loadPub=async()=>{pub=(await db.collection("letters").get()).docs.map(d=>({id:d.id,...d.data()})).filter(l=>l.salt)};
 async function start(){
  try{
   if(SB_URL.startsWith("YOUR_")){$("msg").textContent="Setup needed: add your Supabase URL and key in index.html.";return}
   sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});db=makeDb();
-  const s=await db.doc("box/meta").get();meta=s.exists?s.data():null;
+  await loadPub();
  }catch(e){$("msg").textContent="The page could not load. Please refresh.";return}
- $("dot").hidden=false;
- $("msg").textContent="";front();
+ $("dot").hidden=false;$("msg").textContent="";front();
 }
-const go=(id)=>{$("dot").hidden=id!=="gate";$("ask").hidden=true;for(const x of ["gate","room","admin"])$(x).hidden=x!==id;$(id).className="in"};
+const go=id=>{$("dot").hidden=id!=="gate";$("ask").hidden=true;for(const x of ["gate","room","admin"])$(x).hidden=x!==id;$(id).className="in"};
 const wrong=t=>{const q=$("box");q.classList.remove("shake");void q.offsetWidth;q.classList.add("shake");$("msg").textContent=t};
-async function enter(){
- const code=$("code").value.trim();$("code").value="";
- if(!meta)return wrong("No letter yet.");
- try{key=await derive(code,un(meta.salt));await unseal(meta.check,key)}catch(e){key=null;return wrong("That code doesn’t fit. Try again.")}
- $("msg").textContent="";$("box").classList.remove("shake");$("box").classList.add("open");
- setTimeout(()=>{go("room");listen()},1100);
-}
-const mine=()=>db.doc("data/users/"+uid+"/key");
-async function admin(){
- go("admin");$("msg").textContent="";$("wm").textContent="Loading…";
- try{
-  const s=await mine().get();
-  if(s.exists&&meta){key=await derive(s.data().code,un(meta.salt));await unseal(meta.check,key);ready()}
-  else{$("setup").hidden=false;$("write").hidden=true;$("ini").value=meta?.initials??"";$("wm").textContent=meta?"Type the code you made before, once.":"Set this up once. Use 8 or more characters."}
- }catch(e){$("wm").textContent="Could not load. Tap Exit and try again."}
-}
 function front(){
- const n=meta?.initials;
- $("title").textContent=n?"Find your name":"Enter your code";
- $("hint").textContent=n?"Scroll, then tap yours. A special letter is waiting.":"A special letter is waiting.";
- if(n)return reel(n);
+ sel=null;
+ const names=[...new Set(pub.map(l=>l.name).filter(Boolean))];
+ $("title").textContent=names.length?"Find your name":"Enter your code";
+ $("hint").textContent=names.length?"Scroll, then tap yours. A special letter is waiting.":"A special letter is waiting.";
+ if(names.length)return reel(names);
  const h=document.createElement("h1");h.textContent="For you";$("who").replaceChildren(h);$("form").hidden=false;
 }
-function reel(real){
- const a=real.split(",").map(x=>x.trim()).filter(Boolean);
+function reel(a){
  const r=document.createElement("div");r.className="reel";
  const io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("on",e.isIntersecting)),{root:r,rootMargin:"-38% 0px"});
  for(const x of a){const b=document.createElement("button");b.textContent=x;r.append(b);io.observe(b);
-  b.onclick=()=>{b.scrollIntoView({behavior:"smooth",block:"nearest"});$("msg").textContent="Found you. Now type your code.";$("form").hidden=false;$("form").className="in"}}
+  b.onclick=()=>{sel=x;b.scrollIntoView({behavior:"smooth",block:"nearest"});$("msg").textContent="Found you. Now type your code.";$("form").hidden=false;$("form").className="in"}}
  $("who").replaceChildren(r);$("form").hidden=true;
 }
-$("sug").onclick=()=>{const w="moon rain rose tide star pearl cloud paper ember river lark fern dawn snow honey plum wave leaf song sky".split(" "),n=crypto.getRandomValues(new Uint32Array(4));$("rc").value=[0,1,2].map(k=>w[n[k]%w.length]).join("-")+"-"+(10+n[3]%90)};
-function ready(){$("ini2").value=meta.initials??"";mine().get().then(s=>$("cur").textContent="Reader’s code: "+s.data().code).catch(()=>{});$("setup").hidden=true;$("write").hidden=false;$("wm").textContent="";listen()}
-$("save").onclick=async()=>{
- const ini=$("ini").value.trim(),code=$("rc").value.trim();
- if(code.length<8){$("wm").textContent="Use a code of at least 8 characters.";return}
- try{
-  let old=null;
-  if(meta){const k=await derive(code,un(meta.salt));try{await unseal(meta.check,k);old=k}catch(e){if((await db.collection("letters").get()).docs.length){$("wm").textContent="That is not the code you made before.";return}}}
-  if(old){key=old;meta={...meta,initials:ini}}
-  else{const salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(code,salt);meta={initials:ini,salt:b64(salt),check:await seal("ok",key)}}
-  await db.doc("box/meta").set(meta);await mine().set({code});front();$("rc").value="";ready();
- }catch(e){$("wm").textContent="Could not save ("+(e?.code||e?.message||"unknown error")+"). Try again."}
-};
-$("saveini").onclick=async()=>{
- try{const next={...meta,initials:$("ini2").value.trim()};await db.doc("box/meta").set(next);meta=next;front();$("wm").textContent=next.initials?"Name saved.":"Name removed."}
- catch(e){$("wm").textContent="Could not save ("+(e?.code||e?.message||"unknown error")+"). Try again."}
-};
-function listen(){
- stop?.();stopOpen?.();
- if(owner&&!$("admin").hidden)stopOpen=db.collection("opens").onSnapshot(s=>{opened={};for(const d of s.docs)opened[d.id]=d.data().at;items()},()=>{$("wm").textContent="Could not check what was opened."});
- stop=db.collection("letters").onSnapshot(async s=>{
-  const out=[];for(const d of s.docs){try{out.push({id:d.id,...await unseal(d.data(),key)})}catch(e){}}
-  out.sort((a,b)=>a.at-b.at);
-  const was=list[i]?.id,grew=out.length>list.length;list=out;
-  const at=list.findIndex(l=>l.id===was);i=grew||at<0?Math.max(0,list.length-1):at;
-  $("admin").hidden?show():items();
- },()=>{$("msg").textContent=$("wm").textContent="Letters could not load. Please refresh."});
+async function enter(){
+ const code=$("code").value.trim();$("code").value="";
+ if(!code)return;
+ $("msg").textContent="Opening…";
+ try{await loadPub()}catch(e){}
+ const c=pub.filter(l=>!sel||l.name===sel);
+ for(const l of c){try{const o=await unseal(l,await derive(code,un(l.salt)));list=[{id:l.id,...o}];i=0;
+  $("msg").textContent="";$("box").classList.remove("shake");$("box").classList.add("open");
+  return setTimeout(()=>{go("room");show()},1100)}catch(e){}}
+ wrong(c.length?"That code doesn’t fit. Try again.":"No letter yet.");
 }
 function show(){
- const l=list[i],p=document.createElement("article");p.className="paper";let n=0;
+ const l=list[0],p=document.createElement("article");p.className="paper";let n=0;
  const add=(tag,text,right)=>{const e=document.createElement(tag);e.textContent=text;e.style.animationDelay=(.6+n++*.4)+"s";if(right)e.style.textAlign="right";p.append(e)};
- if(l){add("p",new Date(l.at).toLocaleDateString(undefined,{dateStyle:"long"}),true);add("h2",l.t);l.body.split("\n").forEach(x=>add("p",x));add("p",l.f,true)}
- else add("p","No letters yet.");
+ add("p",new Date(l.at).toLocaleDateString(undefined,{dateStyle:"long"}),true);add("h2",l.t);l.body.split("\n").forEach(x=>add("p",x));add("p",l.f,true);
  $("view").replaceChildren(p);
- if(l&&!owner&&!seen.has(l.id)){seen.add(l.id);const d=db.doc("opens/"+l.id);d.get().then(x=>x.exists||d.set({at:Date.now()})).catch(()=>seen.delete(l.id))}
- $("count").textContent=list.length?(i+1)+" of "+list.length:"";
- $("prev").disabled=i<=0;$("next").disabled=i>=list.length-1;
+ if(!owner&&!seen.has(l.id)){seen.add(l.id);const d=db.doc("opens/"+l.id);d.get().then(x=>x.exists||d.set({at:Date.now()})).catch(()=>seen.delete(l.id))}
 }
+function admin(){
+ go("admin");$("wm").textContent="";stopA?.();stopO?.();
+ stopA=db.collection("codes").onSnapshot(s=>{codes=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at);items()},()=>{$("wm").textContent="Letters could not load. Please refresh."});
+ stopO=db.collection("opens").onSnapshot(s=>{opened={};for(const d of s.docs)opened[d.id]=d.data().at;items()},()=>{});
+}
+$("sug").onclick=()=>{
+ const w="moon rain rose tide star pearl cloud paper ember river lark fern dawn snow honey plum wave leaf song sky".split(" ");
+ let c;do{const n=crypto.getRandomValues(new Uint32Array(4));c=[0,1,2].map(k=>w[n[k]%w.length]).join("-")+"-"+(10+n[3]%90)}while(codes.some(x=>x.code===c));
+ $("rc").value=c;
+};
 function items(){
- $("items").replaceChildren(...[...list].reverse().map(l=>{
-  const li=document.createElement("li"),n=document.createElement("span"),e=document.createElement("button"),d=document.createElement("button");
-  n.textContent=l.t||l.body;
-  const m=document.createElement("small");m.textContent=opened[l.id]?"Opened "+new Date(opened[l.id]).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"Not opened";e.textContent="Edit";d.textContent="Delete";
-  e.onclick=()=>{editing=l;$("t").value=l.t;$("b").value=l.body;$("f").value=l.f;$("post").textContent="Save changes";$("t").focus()};
+ $("items").replaceChildren(...[...codes].reverse().map(l=>{
+  const li=document.createElement("li"),h=document.createElement("b"),c=document.createElement("span"),m=document.createElement("small"),e=document.createElement("button"),d=document.createElement("button");
+  h.textContent=l.name+(l.t?" — "+l.t:"");c.className="code";c.textContent=l.code;
+  m.textContent=opened[l.id]?"Opened "+new Date(opened[l.id]).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"Not opened";
+  e.textContent="Edit";d.textContent="Delete";
+  e.onclick=()=>{editing=l;$("nm").value=l.name;$("rc").value=l.code;$("t").value=l.t;$("b").value=l.body;$("f").value=l.f;$("post").textContent="Save changes";$("nm").focus()};
   d.onclick=async()=>{
    if(sure!==l.id){sure=l.id;d.textContent="Confirm";return}
-   try{await db.doc("letters/"+l.id).delete();if(editing?.id===l.id)clear();$("wm").textContent="Deleted."}catch(x){$("wm").textContent="Could not delete. Try again."}
+   try{await db.doc("letters/"+l.id).delete();await db.doc("codes/"+l.id).delete();await db.doc("opens/"+l.id).delete();if(editing?.id===l.id)clear();$("wm").textContent="Deleted."}catch(x){$("wm").textContent="Could not delete. Try again."}
   };
-  li.append(n,m,e,d);return li}));
+  li.append(h,c,m,e,d);return li}));
 }
-const clear=()=>{editing=null;$("t").value=$("b").value=$("f").value="";$("post").textContent="Post letter"};
-const close=()=>{if(owner){owner=false;sb.auth.signOut()}stop?.();stop=null;stopOpen?.();opened={};key=null;list=[];i=0;clear();$("view").replaceChildren();$("items").replaceChildren();$("rc").value="";$("wm").textContent="";$("box").classList.remove("open","shake");$("cur").textContent="";front();go("gate")};
-$("rmini").onclick=()=>{$("ini2").value="";$("saveini").click()};
+const clear=()=>{editing=null;for(const x of ["nm","rc","t","b","f"])$(x).value="";$("post").textContent="Post letter"};
+const close=()=>{if(owner){owner=false;sb.auth.signOut()}stopA?.();stopO?.();stopA=stopO=null;opened={};codes=[];list=[];clear();$("view").replaceChildren();$("items").replaceChildren();$("wm").textContent="";$("box").classList.remove("open","shake");go("gate");loadPub().catch(()=>{}).finally(front)};
 $("go").onclick=enter;$("code").onkeydown=e=>{if(e.key==="Enter")enter()};
 $("lock").onclick=$("exit").onclick=close;$("new").onclick=clear;
-$("prev").onclick=()=>{i--;show()};$("next").onclick=()=>{i++;show()};
 $("skip").onclick=()=>$("view").firstChild?.classList.add("now");
 $("post").onclick=async()=>{
- if(!$("b").value.trim()){$("wm").textContent="Write a message first.";return}
- const e=editing;$("post").disabled=true;
- try{await db.doc("letters/"+(e?e.id:"l"+Date.now())).set(await seal({t:$("t").value,body:$("b").value,f:$("f").value,at:e?e.at:Date.now()},key));clear();$("wm").textContent=e?"Saved.":"Posted."}
- catch(x){$("wm").textContent="Could not save. Your text is still here, so try again."}
+ const name=$("nm").value.trim(),code=$("rc").value.trim(),text=$("b").value;
+ if(!name){$("wm").textContent="Add the name of who this letter is for.";return}
+ if(code.length<8){$("wm").textContent="Use a code of at least 8 characters. Tap Suggest for one.";return}
+ if(!text.trim()){$("wm").textContent="Write a message first.";return}
+ if(codes.some(c=>c.code===code&&c.id!==editing?.id)){$("wm").textContent="Another letter already uses that code. Pick a different one.";return}
+ const e=editing,id=e?e.id:"l"+Date.now(),at=e?e.at:Date.now(),t=$("t").value,f=$("f").value;
+ $("post").disabled=true;
+ try{
+  await db.doc("codes/"+id).set({name,code,t,body:text,f,at});
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  await db.doc("letters/"+id).set({name,salt:b64(salt),...await seal({t,body:text,f,at},await derive(code,salt))});
+  clear();$("wm").textContent=e?"Saved.":"Posted.";
+ }catch(x){$("wm").textContent="Could not save. Your text is still here, so try again."}
  $("post").disabled=false;
 };
 $("dot").onclick=()=>{$("ask").hidden=false;$("pw").value=$("pwm").textContent="";$("em").focus()};
@@ -233,7 +206,7 @@ const check=async()=>{
  $("pwm").textContent="Checking…";
  const{data,error}=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
  if(error){$("pwm").textContent="Wrong email or password.";return}
- owner=true;uid=data.user.id;$("pw").value=$("pwm").textContent="";admin();
+ owner=true;$("pw").value=$("pwm").textContent="";admin();
 };
 $("pwgo").onclick=check;$("pw").onkeydown=e=>{if(e.key==="Enter")check()};
 let taps=0,timer;

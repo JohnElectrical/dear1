@@ -196,7 +196,7 @@ $("post").onclick=async()=>{
   const salt=crypto.getRandomValues(new Uint8Array(16));
   await db.doc("letters/"+id).set({name,salt:b64(salt),...await seal({t,body:text,f,at},await derive(code,salt))});
   clear();$("wm").textContent=e?"Saved.":"Posted.";
- }catch(x){$("wm").textContent="Could not save. Your text is still here, so try again."}
+ }catch(x){$("wm").textContent="Could not save: "+(x?.message||x?.code||"unknown error")+(x?.code?" ("+x.code+")":"")}
  $("post").disabled=false;
 };
 $("dot").onclick=()=>{$("ask").hidden=false;$("pw").value=$("pwm").textContent="";$("em").focus()};
